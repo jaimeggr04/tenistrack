@@ -1,36 +1,114 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TenisTrack
 
-## Getting Started
+TenisTrack es un marcador y ranking de tenis para un grupo cerrado de
+amigos. Cada partido confirmado recalcula el ELO al instante, guarda el
+historial cara a cara entre jugadores y va destapando rachas, remontadas
+y sorpresas a base de insignias automáticas.
 
-First, run the development server:
+## Características
+
+- 🔐 Login con GitHub o Google (Firebase Auth)
+- 🎟️ Grupo cerrado por invitación: un admin invita por nombre de
+  usuario y esa persona lo reclama al registrarse
+- 🎾 Registro de partidos por sets, con confirmación de ambos jugadores
+  antes de contar para el ranking
+- 📈 Ranking ELO (K=32) recalculado en cada partido confirmado, general
+  y por temporada
+- 🔥 Heatmap de actividad estilo GitHub con los partidos jugados
+- ⚔️ Página de cara a cara (H2H) por rival, con historial y
+  probabilidad de victoria antes de jugar
+- 📅 Calendario de retos: proponer, aceptar o rechazar partido con
+  fecha y hora
+- 🏅 Insignias automáticas (rachas de victorias, remontadas, giant
+  killer) y racha actual en el perfil
+- 🏆 Temporadas trimestrales con snapshot de campeón al cerrar cada una
+- 📊 Gráfico de evolución del ELO por jugador
+- 🌶️ Modo picante: comentario automático generado a partir de cómo fue
+  el partido
+- 🙋 Perfil editable: nombre, nombre de usuario, avatar (predefinido o
+  foto propia redimensionada en el navegador)
+- 📱 PWA instalable, con modo claro/oscuro y diseño responsive con
+  parallax en scroll
+
+## Stack
+
+Next.js 16 (App Router, Turbopack) · TypeScript · Tailwind CSS v4 ·
+Firebase (Auth + Firestore + Admin SDK) · GSAP + ScrollTrigger
+
+## Empezar
+
+Requisitos: Node.js 20+, un proyecto de [Firebase](https://console.firebase.google.com)
+con Authentication (proveedores GitHub y Google) y Firestore activados.
 
 ```bash
+npm install
+cp .env.example .env.local   # rellena las variables (ver comentarios en el archivo)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Publica `firestore.rules` desde la consola de Firebase (o con la CLI)
+antes de usar la app: sin ellas, el registro de partidos y el sistema
+de invitaciones no tendrán permisos para escribir.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Abre [http://localhost:3000](http://localhost:3000), entra con GitHub o
+Google y, si eres el primer usuario, invítate a ti mismo a
+`allowlist/{tu-usuario}` desde la consola de Firestore para poder
+completar el registro.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Estructura del proyecto
 
-## Learn More
+```
+src/
+├── app/
+│   ├── page.tsx                # Landing + login
+│   ├── dashboard/               # Ranking, récord y actividad del grupo
+│   ├── matches/new/             # Registrar partido
+│   ├── matches/[id]/            # Confirmar / disputar partido
+│   ├── players/[id]/            # Ficha de jugador
+│   ├── h2h/[opponentId]/        # Cara a cara entre dos jugadores
+│   ├── challenges/              # Calendario de retos
+│   ├── seasons/                 # Temporadas e histórico
+│   ├── profile/                 # Mi perfil (nombre, usuario, avatar)
+│   ├── admin/                   # Invitar jugadores
+│   └── api/
+│       ├── allowlist/           # Invitar por nombre de usuario (Admin SDK)
+│       ├── matches/confirm/     # Confirma partido + recalcula ELO
+│       ├── matches/dispute/     # Marca un partido como disputado
+│       └── seasons/close/       # Cierra temporada y guarda el campeón
+├── components/                  # UI: ranking, heatmap, gráfico ELO, formularios...
+├── hooks/                       # Suscripciones a Firestore (jugadores, partidos, retos, temporadas)
+└── lib/
+    ├── elo.ts          # Cálculo de ELO
+    ├── badges.ts        # Reglas de insignias
+    ├── picante.ts        # Generador de comentarios
+    ├── season.ts          # Lógica de temporadas
+    ├── auth-context.tsx    # Sesión, onboarding y reclamo de invitación
+    ├── avatar-presets.ts    # Avatares predefinidos (SVG)
+    ├── resize-image.ts       # Redimensiona la foto de perfil en el navegador
+    ├── firebase.ts             # Cliente de Firebase
+    ├── firebase-admin.ts        # Admin SDK (server-only)
+    └── server/                   # Lógica server-side de confirmación y cierre de temporada
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Roadmap
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- [x] Auth con GitHub y Google + onboarding por nombre de usuario
+- [x] Registro y confirmación de partidos + ELO
+- [x] H2H, heatmap, insignias y temporadas
+- [x] Perfil editable con avatar
+- [x] PWA instalable
+- [ ] Notificaciones push al recibir un reto o partido pendiente
+- [ ] Exportar el historial de un jugador a PDF
+- [ ] Tests automatizados + CI
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Despliegue
 
-## Deploy on Vercel
+1. Importa el repo en [Vercel](https://vercel.com)
+2. Añade las mismas variables de entorno del `.env.local`, incluyendo
+   `FIREBASE_SERVICE_ACCOUNT` como variable sensible
+3. Añade el dominio de producción a los **dominios autorizados** de
+   Firebase Authentication
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Autor
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Hecho por [Jaime García](https://github.com/jaimeggr04)

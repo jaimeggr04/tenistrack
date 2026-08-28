@@ -1,26 +1,123 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Base palette — constant across light/dark. */
+  --palette-ink: #14181a;
+  --palette-chalk: #f7f5ee;
+  --palette-clay: #bd5b39;
+  --palette-clay-strong: #a44827;
+  --palette-ace: #c9db4a;
+  --palette-ace-strong: #a8bb2e;
+  --palette-court: #1e3a3f;
+  --palette-fault: #c1425a;
+
+  /* Semantic tokens (light defaults). */
+  --background: var(--palette-chalk);
+  --foreground: var(--palette-ink);
+  --surface: #ffffff;
+  --surface-muted: #ece8dc;
+  --border-line: #d8d3c3;
+  --text-muted: #5b5850;
+  --invert-bg: var(--palette-ink);
+  --invert-fg: var(--palette-chalk);
+  --invert-hover: var(--palette-clay);
+  --accent-2: var(--palette-court);
+}
+
+/* Automatic system dark mode — pure CSS, no script required, so it applies
+   on first paint with zero flash. Skipped when the user has explicitly
+   chosen light via the toggle (see the [data-theme="light"] guard). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: var(--palette-ink);
+    --foreground: var(--palette-chalk);
+    --surface: #1c2224;
+    --surface-muted: #232a2c;
+    --border-line: #333b3d;
+    --text-muted: #9aa09f;
+    --invert-bg: var(--palette-chalk);
+    --invert-fg: var(--palette-ink);
+    --invert-hover: var(--palette-ace);
+    --accent-2: var(--palette-ace);
+  }
+}
+
+/* Manual toggle (src/lib/use-theme.ts) — wins over system preference in
+   both directions since it's applied after the media query in the cascade. */
+:root[data-theme="dark"] {
+  --background: var(--palette-ink);
+  --foreground: var(--palette-chalk);
+  --surface: #1c2224;
+  --surface-muted: #232a2c;
+  --border-line: #333b3d;
+  --text-muted: #9aa09f;
+  --invert-bg: var(--palette-chalk);
+  --invert-fg: var(--palette-ink);
+  --invert-hover: var(--palette-ace);
+  --accent-2: var(--palette-ace);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border-line: var(--border-line);
+  --color-text-muted: var(--text-muted);
+  --color-invert-bg: var(--invert-bg);
+  --color-invert-fg: var(--invert-fg);
+  --color-invert-hover: var(--invert-hover);
+  --color-accent-2: var(--accent-2);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-ink: var(--palette-ink);
+  --color-chalk: var(--palette-chalk);
+  --color-clay: var(--palette-clay);
+  --color-clay-strong: var(--palette-clay-strong);
+  --color-ace: var(--palette-ace);
+  --color-ace-strong: var(--palette-ace-strong);
+  --color-court: var(--palette-court);
+  --color-fault: var(--palette-fault);
+
+  --font-display: var(--font-big-shoulders), "Arial Narrow", sans-serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Court-line divider: a thin baseline + service line, used under the header
+   and between major sections instead of a plain hairline. */
+.court-rule {
+  position: relative;
+  height: 3px;
+  background: var(--palette-clay);
+}
+.court-rule::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 1px;
+  background: var(--border-line);
 }

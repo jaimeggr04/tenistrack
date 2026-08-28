@@ -1,0 +1,90 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Who is allowed to join. Docs are created by admins via the Admin SDK
+    // (/api/allowlist), which bypasses these rules. A new user "claims"
+    // their invite by writing their own uid into claimedBy exactly once —
+    // the resource.data check below makes this a compare-and-swap, so two
+    // people racing for the same invite can't both win it.
+    match /allowlist/{entryId} {
+      allow get: if signedIn();
+      allow update: if signedIn()
+        && (!('claimedBy' in resource.data) || resource.data.claimedBy == null)
+        && request.resource.data.claimedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedAt']);
+      allow list, create, delete: if false;
+    }
+
+    // Player profiles. Created once by the owner on first sign-in, gated on
+    // holding a valid, unclaimed invite for the chosen username. Every ELO/
+    // badge mutation happens server-side via the Admin SDK, so those fields
+    // can never move through a client update — only the self-service
+    // profile fields (name, avatarUrl, username) can.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.username == request.resource.data.username.lower()
+        && existsAfter(/databases/$(database)/documents/allowlist/$(request.resource.data.username))
+        && getAfter(/databases/$(database)/documents/allowlist/$(request.resource.data.username)).data.claimedBy == request.auth.uid
+        && request.resource.data.eloRating is number
+        && request.resource.data.seasonElo is number
+        && request.resource.data.matchesPlayed == 0
+        && request.resource.data.badges.size() == 0;
+      // Renaming later (from the profile page) doesn't need a fresh invite —
+      // that gate only matters for joining. Uniqueness is best-effort,
+      // checked client-side before the write; harmless if two friends
+      // briefly collide since uid stays the real identifier everywhere.
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatarUrl', 'username'])
+        && request.resource.data.username == request.resource.data.username.lower();
+      allow delete: if false;
+    }
+
+    // Matches are proposed by either player as "pending"; confirmation,
+    // disputes and every ELO/badge side effect happen server-side.
+    match /matches/{matchId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.proposedBy == request.auth.uid
+        && (request.resource.data.playerA == request.auth.uid
+            || request.resource.data.playerB == request.auth.uid)
+        && request.resource.data.playerA != request.resource.data.playerB
+        && request.resource.data.status == 'pending'
+        && request.resource.data.confirmedBy == null
+        && request.resource.data.winner == null
+        && request.resource.data.eloDelta == null;
+      allow update, delete: if false;
+    }
+
+    // Challenges: created by the sender, status changed by either side
+    // (accept/decline/cancel) without altering who/when was proposed.
+    match /challenges/{challengeId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.fromUid != request.resource.data.toUid
+        && request.resource.data.status == 'pending';
+      allow update: if signedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid)
+        && request.resource.data.fromUid == resource.data.fromUid
+        && request.resource.data.toUid == resource.data.toUid
+        && request.resource.data.proposedDate == resource.data.proposedDate;
+      allow delete: if false;
+    }
+
+    // Season history. Snapshotted and reset only by the admin-only
+    // /api/seasons/close route via the Admin SDK.
+    match /seasons/{seasonId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+  }
+}
